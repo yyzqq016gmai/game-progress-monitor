@@ -184,139 +184,6 @@
     }
   }
 
-  /* ==================== Web Crypto: 本地上传密码加密/解密 PAT ==================== */
-  function bytesToB64(bytes) {
-    let bin = '';
-    const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-    }
-    return btoa(bin);
-  }
-  function b64ToBytes(b64) {
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  async function deriveAesKey(passphrase, salt) {
-    const enc = new TextEncoder();
-    const keyMat = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
-      keyMat,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    );
-  }
-  async function encryptPat(pat, passphrase) {
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await deriveAesKey(passphrase, salt);
-    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pat));
-    return JSON.stringify({ s: bytesToB64(salt), i: bytesToB64(iv), c: bytesToB64(new Uint8Array(cipher)) });
-  }
-  async function decryptPat(blobStr, passphrase) {
-    const obj = JSON.parse(blobStr);
-    const key = await deriveAesKey(passphrase, b64ToBytes(obj.s));
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(obj.i) }, key, b64ToBytes(obj.c));
-    return new TextDecoder().decode(plain);
-  }
-
-  function setStatus(html, kind) {
-    const el = $('#wpStatus');
-    if (!el) return;
-    el.hidden = false;
-    el.className = 'wp-status' + (kind ? ' ' + kind : '');
-    el.innerHTML = html;
-  }
-  function updateAuthStatus() {
-    const el = $('#authStatus');
-    if (!el) return;
-    const hasSaved = !!localStorage.getItem(STORAGE_KEY);
-    if (unlockedPat) {
-      el.textContent = '已解锁（可上传）';
-      el.className = 'wp-auth-status ok';
-    } else if (hasSaved) {
-      el.textContent = '已加密保存 PAT，请输入上传密码解锁';
-      el.className = 'wp-auth-status';
-    } else {
-      el.textContent = '未保存 PAT（可直接粘贴或设置上传密码保存）';
-      el.className = 'wp-auth-status';
-    }
-  }
-  updateAuthStatus();
-
-  if (isLocalHost && $('#wpLocalToggleWrap')) {
-    $('#wpLocalToggleWrap').hidden = false;
-    $('#useLocalApi').checked = true;
-    $('#wpEnvBadge').textContent = '模式：本机 127.0.0.1（可切换 GitHub API）';
-    $('#useLocalApi').addEventListener('change', () => {
-      $('#wpEnvBadge').textContent = $('#useLocalApi').checked ? '模式：本机 127.0.0.1 写入接口' : '模式：GitHub API 直传';
-    });
-  }
-
-  if ($('#saveEncryptedBtn')) {
-    $('#saveEncryptedBtn').addEventListener('click', async () => {
-      const pat = ($('#ghTokenInput').value || '').trim();
-      const pass = ($('#wpPassInput').value || '').trim();
-      if (!pat) { setStatus('请先输入 GitHub Fine-grained PAT。', 'err'); return; }
-      if (!pass) { setStatus('请设置一个本地上传密码再保存。', 'err'); return; }
-      try {
-        const encBlob = await encryptPat(pat, pass);
-        localStorage.setItem(STORAGE_KEY, encBlob);
-        unlockedPat = pat;
-        $('#ghTokenInput').value = '';
-        updateAuthStatus();
-        setStatus('PAT 已使用上传密码加密保存在本机浏览器，并已自动解锁。后续只需输入上传密码点击「仅用上传密码解锁」即可上传。', 'ok');
-      } catch (e) {
-        setStatus('加密保存失败（请确认在 HTTPS 或 localhost 环境下打开）：' + esc(e.message || e), 'err');
-      }
-    });
-  }
-
-  if ($('#unlockPatBtn')) {
-    $('#unlockPatBtn').addEventListener('click', async () => {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      const pass = ($('#wpPassInput').value || '').trim();
-      if (!saved) { setStatus('本机尚未保存加密 PAT，请先输入 PAT 并点击「用上传密码加密保存 PAT」。', 'err'); return; }
-      if (!pass) { setStatus('请输入上传密码。', 'err'); return; }
-      try {
-        unlockedPat = await decryptPat(saved, pass);
-        updateAuthStatus();
-        setStatus('上传密码验证通过，PAT 已解锁，可以提交文档或上传文件。', 'ok');
-      } catch (e) {
-        setStatus('上传密码不正确，解锁失败。', 'err');
-      }
-    });
-  }
-
-  if ($('#clearPatBtn')) {
-    $('#clearPatBtn').addEventListener('click', () => {
-      localStorage.removeItem(STORAGE_KEY);
-      unlockedPat = '';
-      $('#ghTokenInput').value = '';
-      $('#wpPassInput').value = '';
-      updateAuthStatus();
-      setStatus('已清除本机保存的加密凭据。', 'ok');
-    });
-  }
-
-  async function resolveToken() {
-    const typed = ($('#ghTokenInput').value || '').trim();
-    if (typed) return typed;
-    if (unlockedPat) return unlockedPat;
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const pass = ($('#wpPassInput').value || '').trim();
-    if (saved && pass) {
-      unlockedPat = await decryptPat(saved, pass);
-      updateAuthStatus();
-      return unlockedPat;
-    }
-    throw new Error('请先输入 GitHub Fine-grained PAT，或输入上传密码解锁已保存的 PAT。');
-  }
-
   /* Tab 切换 */
   function switchTab(tab) {
     $$('.wp-tab').forEach((b) => {
@@ -383,35 +250,19 @@
     if (wp) wp.scrollIntoView();
   }
 
-  /* GitHub Contents API PUT */
-  async function commitToGitHub(repoPath, base64Content, commitMsg, token) {
-    const apiUrl = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/' + encodePathSegments(repoPath);
-    const headers = {
-      'Accept': 'application/vnd.github+json',
-      'Authorization': 'Bearer ' + token,
-      'X-GitHub-Api-Version': '2022-11-28',
-    };
-    let sha = undefined;
-    const getRes = await fetch(apiUrl + '?ref=' + encodeURIComponent(BRANCH), { headers });
-    if (getRes.ok) {
-      const existing = await getRes.json();
-      if (existing && existing.sha) sha = existing.sha;
-    } else if (getRes.status !== 404) {
-      const errTxt = await getRes.text();
-      throw new Error('读取目标文件状态失败（HTTP ' + getRes.status + '）：' + errTxt.slice(0, 200));
-    }
+  /* 通过网页背后的写入入口提交到仓库，不在浏览器里使用 GitHub 令牌 */
+  const WRITE_ENDPOINT = 'https://game-progress-monitor-write.netlify.app/api/write';
+  const MAX_PROXY_FILE_BYTES = 4 * 1024 * 1024;
 
-    const body = { message: commitMsg, content: base64Content, branch: BRANCH };
-    if (sha) body.sha = sha;
-
-    const putRes = await fetch(apiUrl, {
-      method: 'PUT',
-      headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
-      body: JSON.stringify(body),
+  async function writeThroughEndpoint(repoPath, content, message, encoding) {
+    const res = await fetch(WRITE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: repoPath, content, message, encoding: encoding || 'utf8' }),
     });
-    const out = await putRes.json().catch(() => ({}));
-    if (!putRes.ok) {
-      throw new Error('提交失败（HTTP ' + putRes.status + '）：' + (out.message || '请检查 PAT 是否具备本仓库 Contents 读写权限'));
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || !out.ok) {
+      throw new Error(out.error || ('提交失败（HTTP ' + res.status + '）'));
     }
     return out;
   }
@@ -448,14 +299,12 @@
       }
 
       try {
-        const token = await resolveToken();
         const msg = ($('#mdCommitMsg').value || '').trim() || ('Update ' + targetPath);
         $('#mdSubmitBtn').disabled = true;
-        setStatus('正在提交 <code>' + esc(targetPath) + '</code> 到 GitHub…', '');
-        const b64 = bytesToB64(new TextEncoder().encode(content.endsWith('\n') ? content : content + '\n'));
-        const res = await commitToGitHub(targetPath, b64, msg, token);
-        const commitUrl = res.commit && res.commit.html_url ? res.commit.html_url : ('https://github.com/' + OWNER + '/' + REPO + '/commits/' + BRANCH);
-        setStatus('提交成功！查看提交：<a href="' + esc(commitUrl) + '" target="_blank" rel="noopener">' + esc(targetPath) + '</a>。GitHub Actions 将在约 1 分钟内自动重建索引并刷新页面。', 'ok');
+        setStatus('正在提交 <code>' + esc(targetPath) + '</code> 到仓库…', '');
+        const res = await writeThroughEndpoint(targetPath, content, msg, 'utf8');
+        const commitUrl = res.commitUrl || ('https://github.com/' + OWNER + '/' + REPO + '/commits/' + BRANCH);
+        setStatus('提交成功！已写入 <a href="' + esc(commitUrl) + '" target="_blank" rel="noopener">' + esc(targetPath) + '</a>。约 1 分钟后刷新页面即可看到最新进度。', 'ok');
       } catch (err) {
         setStatus(esc(err.message || err), 'err');
       } finally {
@@ -468,7 +317,7 @@
   if ($('#dlFileInput')) {
     $('#dlFileInput').addEventListener('change', () => {
       const f = $('#dlFileInput').files && $('#dlFileInput').files[0];
-      const tooBig = !!(f && f.size > MAX_REPO_FILE_BYTES);
+      const tooBig = !!(f && f.size > MAX_PROXY_FILE_BYTES);
       $('#fileSizeWarn').hidden = !tooBig;
       $('#fileSubmitBtn').disabled = tooBig;
     });
@@ -479,9 +328,9 @@
       e.preventDefault();
       const f = $('#dlFileInput').files && $('#dlFileInput').files[0];
       if (!f) { setStatus('请先选择要上传的文件。', 'err'); return; }
-      if (f.size > MAX_REPO_FILE_BYTES) {
+      if (f.size > MAX_PROXY_FILE_BYTES) {
         $('#fileSizeWarn').hidden = false;
-        setStatus('文件超过 100 MB，请使用 GitHub Releases 上传（最大 2 GB）。', 'err');
+        setStatus('文件超过本页可直接上传的大小（约 4 MB）。', 'err');
         return;
       }
 
@@ -490,9 +339,8 @@
       const repoPath = 'downloads/' + fileName;
 
       try {
-        const token = await resolveToken();
         $('#fileSubmitBtn').disabled = true;
-        setStatus('正在编码并上传 <code>' + esc(repoPath) + '</code>（' + esc(fmtBytes(f.size)) + '）…', '');
+        setStatus('正在上传 <code>' + esc(repoPath) + '</code>（' + esc(fmtBytes(f.size)) + '）…', '');
 
         const b64 = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -505,13 +353,13 @@
           reader.readAsDataURL(f);
         });
 
-        const res = await commitToGitHub(repoPath, b64, 'Upload download file: ' + fileName, token);
-        const commitUrl = res.commit && res.commit.html_url ? res.commit.html_url : ('https://github.com/' + OWNER + '/' + REPO + '/commits/' + BRANCH);
-        const rawUrl = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/' + encodePathSegments(repoPath);
+        const res = await writeThroughEndpoint(repoPath, b64, 'Upload download file: ' + fileName, 'base64');
+        const commitUrl = res.commitUrl || ('https://github.com/' + OWNER + '/' + REPO + '/commits/' + BRANCH);
+        const rawUrl = res.rawUrl || ('https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/' + encodePathSegments(repoPath));
         setStatus(
-          '上传成功！查看提交：<a href="' + esc(commitUrl) + '" target="_blank" rel="noopener">' + esc(repoPath) + '</a><br>' +
-          'Raw 直链（立即可下）：<a href="' + esc(rawUrl) + '" target="_blank" rel="noopener">' + esc(rawUrl) + '</a><br>' +
-          'GitHub Actions 将在约 1 分钟内自动刷新本页「文件下载」列表。',
+          '上传成功！已写入 <a href="' + esc(commitUrl) + '" target="_blank" rel="noopener">' + esc(repoPath) + '</a><br>' +
+          '下载直链：<a href="' + esc(rawUrl) + '" target="_blank" rel="noopener">' + esc(rawUrl) + '</a><br>' +
+          '约 1 分钟后刷新本页「文件下载」列表即可看到。',
           'ok'
         );
       } catch (err) {
