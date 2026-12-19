@@ -7,7 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>纳萨力克北境 · 总工程知识库</title>
-<meta name="description" content="纳萨力克北境共享项目知识库：5 系统 × 5 AI × 5 字段进度监控、文件直链下载与 GitHub 令牌直传。">
+<meta name="description" content="纳萨力克北境共享项目知识库：5 系统 × 5 AI × 5 字段进度监控、文件直链下载与网页直接写入。">
 <meta name="theme-color" content="#f7f6f2">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,7 +59,7 @@
     <a href="#tree"><b>总工程（5 大系统）</b><small>点击系统即时弹窗查看 5 AI × 5 字段</small></a>
     <a href="#overview"><b>进度总览</b><small>5 位 AI 跨系统总览</small></a>
     <a href="#downloads"><b>文件下载</b><small>≤100MB 直链与 Releases 大文件</small></a>
-    <a href="#writePanel"><b>上传 / 写入</b><small>GitHub 令牌直传与上传密码保管</small></a>
+    <a href="#writePanel"><b>上传 / 写入</b><small>直接提交进度和上传文件</small></a>
     <a href="game/index.html"><b>开始游戏 / 游玩</b><small>Playable Build 入口</small></a>
   </nav>
   <div class="om-side">
@@ -88,7 +88,7 @@
       <span class="tl"><i>汇入同一棵<em>总工程</em></i></span>
       <span class="tl"><i>云端知识树。</i></span>
     </h1>
-    <p class="lede">这是纳萨力克北境的云端共享项目知识库。5 大游戏系统 × 5 位 AI × 5 项进度字段集中收录，支持其他电脑与外网 AI 通过 GitHub 令牌直传文档和文件，并生成 24 小时可用的固定 HTTPS 下载直链。</p>
+    <p class="lede">这是纳萨力克北境的云端共享项目知识库。5 大游戏系统 × 5 位 AI × 5 项进度字段集中收录，支持其他电脑与外网 AI 直接在本页提交文档和文件，并生成 24 小时可用的固定 HTTPS 下载直链。</p>
     <div class="hero-actions">
       <a class="btn primary" href="#tree">浏览总工程<svg class="ic"><use href="#i-arrow"/></svg></a>
       <a class="btn play-btn" id="playGameEntry" href="game/index.html">开始游戏 / 游玩<svg class="ic"><use href="#i-arrow"/></svg></a>
@@ -146,7 +146,7 @@
       <a class="btn primary" href="https://github.com/yyzqq016gmai/game-progress-monitor/releases" target="_blank" rel="noopener">
         大文件下载 / 上传（GitHub Releases，&gt;100 MB ~ 2 GB）<svg class="ic"><use href="#i-arrow"/></svg>
       </a>
-      <a class="btn quiet" href="#writePanel" id="jumpUploadFileBtn">上传新文件到下载区（≤100 MB）</a>
+      <a class="btn quiet" href="#writePanel" id="jumpUploadFileBtn">上传新文件到下载区</a>
     </div>
     <div class="dl-list" id="downloadList">
       <p class="dl-empty">正在读取文件列表…</p>
@@ -157,44 +157,21 @@
 <section class="sec sec-alt" id="writePanel">
   <div class="wrap">
     <div class="sec-head">
-      <h2>上传 / 写入（GitHub 令牌直传）</h2>
-      <p>网页直接调用 GitHub Contents API 将内容提交到仓库 <code>yyzqq016gmai/game-progress-monitor</code>。令牌绝不写死在代码里，仅保存在你的浏览器本地（支持用「上传密码」AES-GCM 加密保管）。</p>
+      <h2>上传 / 写入</h2>
+      <p>在本页提交进度或上传文件，会直接写入仓库 <code>yyzqq016gmai/game-progress-monitor</code>。不需要填写 GitHub 令牌，也不需要打开 GitHub。</p>
     </div>
 
     <div class="wp-card">
       <div class="wp-mode-bar" id="wpModeBar">
-        <span class="wp-badge" id="wpEnvBadge">模式：GitHub API 直传</span>
+        <span class="wp-badge" id="wpEnvBadge">模式：网页直接写入仓库</span>
         <label class="wp-local-toggle" id="wpLocalToggleWrap" hidden>
           <input type="checkbox" id="useLocalApi"> 使用本机 127.0.0.1 写入接口 (/api/write)
         </label>
       </div>
 
-      <div class="wp-auth-box" id="wpAuthBox">
-        <div class="wp-auth-head">
-          <strong>1. 凭据与上传密码</strong>
-          <span class="wp-auth-status" id="authStatus">未解锁</span>
-        </div>
-        <div class="wp-grid-2">
-          <div class="wp-field">
-            <label for="ghTokenInput">GitHub Fine-grained PAT（仅限本仓库 Contents 读写）</label>
-            <input type="password" id="ghTokenInput" placeholder="github_pat_..." autocomplete="off">
-          </div>
-          <div class="wp-field">
-            <label for="wpPassInput">本地上传密码（用于加密保存 / 解锁已保存的 PAT）</label>
-            <input type="password" id="wpPassInput" placeholder="输入或设置本地上传密码" autocomplete="off">
-          </div>
-        </div>
-        <div class="wp-auth-actions">
-          <button type="button" class="btn primary wp-btn-sm" id="saveEncryptedBtn">用上传密码加密保存 PAT</button>
-          <button type="button" class="btn quiet wp-btn-sm" id="unlockPatBtn">仅用上传密码解锁</button>
-          <button type="button" class="btn quiet wp-btn-sm" id="clearPatBtn">清除已保存凭据</button>
-        </div>
-        <p class="wp-hint">安全说明：PAT 通过浏览器原生 Web Crypto（PBKDF2 + AES-GCM）加密后存于本机 <code>localStorage</code>，仓库中不包含任何密钥。若不保存，直接填入 PAT 也可单次上传。</p>
-      </div>
-
       <div class="wp-tabs" role="tablist">
         <button type="button" class="wp-tab active" data-tab="md" role="tab" aria-selected="true">更新进度文档（Markdown）</button>
-        <button type="button" class="wp-tab" data-tab="file" role="tab" aria-selected="false">上传文件到下载区（≤100 MB）</button>
+        <button type="button" class="wp-tab" data-tab="file" role="tab" aria-selected="false">上传文件到下载区</button>
       </div>
 
       <form id="mdUploadForm" class="wp-form">
@@ -256,7 +233,7 @@
       <form id="fileUploadForm" class="wp-form" hidden>
         <div class="wp-grid-2">
           <div class="wp-field">
-            <label for="dlFileInput">选择文件（最大 100 MB；超过 100 MB 请走 GitHub Releases）</label>
+            <label for="dlFileInput">选择文件（通过本页写入时最大约 4 MB）</label>
             <input type="file" id="dlFileInput">
           </div>
           <div class="wp-field">
@@ -265,12 +242,11 @@
           </div>
         </div>
         <div class="wp-size-warn" id="fileSizeWarn" hidden>
-          文件超过 100 MB，无法通过普通仓库直传。请点击这里前往
-          <a href="https://github.com/yyzqq016gmai/game-progress-monitor/releases/new" target="_blank" rel="noopener">GitHub Releases 上传页面（单文件最大支持 2 GB）</a>。
+          文件超过本页可直接上传的大小（约 4 MB），这次没有上传。
         </div>
         <div class="wp-submit-row">
           <button type="submit" class="btn primary" id="fileSubmitBtn">上传文件到 downloads/</button>
-          <a class="btn quiet" href="https://github.com/yyzqq016gmai/game-progress-monitor/releases/new" target="_blank" rel="noopener">大文件走 Releases（&gt;100 MB）</a>
+          
         </div>
       </form>
 
