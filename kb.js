@@ -184,6 +184,14 @@
     }
   }
 
+  function setStatus(html, kind) {
+    const el = $('#wpStatus');
+    if (!el) return;
+    el.hidden = false;
+    el.className = 'wp-status' + (kind ? ' ' + kind : '');
+    el.innerHTML = html;
+  }
+
   /* Tab 切换 */
   function switchTab(tab) {
     $$('.wp-tab').forEach((b) => {
